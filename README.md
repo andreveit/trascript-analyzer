@@ -51,3 +51,11 @@ For test coverage report:
 ```bash
 pytest --cov
 ```
+
+## Running the API
+
+Start the FastAPI app (`app/main.py`):
+```bash
+poetry run uvicorn app.main:app --reload
+```
+Swagger UI available at `/docs`.
