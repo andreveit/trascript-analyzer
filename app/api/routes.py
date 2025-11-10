@@ -1,5 +1,8 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
 
+from app.api.deps import get_service
 from app.api.schemas import (
     AnalyzeResponse,
     BatchAnalyzeRequest,
@@ -9,6 +12,8 @@ from app.application.services.analyzer_service import AnalyzerService
 
 router = APIRouter(prefix="/analyses")
 
+ServiceDep = Annotated[AnalyzerService, Depends(get_service)]
+
 
 @router.get(
     "/analyze",
@@ -16,12 +21,12 @@ router = APIRouter(prefix="/analyses")
     summary="Analyze a transcript",
 )
 async def analyze(
+    service: ServiceDep,
     transcript: str = Query(
         ...,
         description="Plain text transcript to analyze",
         min_length=1,
     ),
-    service: AnalyzerService = Depends(),
 ):
     entity = await service.analyze(transcript)
     return AnalyzeResponse(
@@ -38,7 +43,7 @@ async def analyze(
 )
 async def get_analysis(
     analysis_id: str,
-    service: AnalyzerService = Depends(),
+    service: ServiceDep,
 ):
     # Note: This endpoint and the repository are async even with an
     # in‑memory store to avoid threadpool hops that FastAPI uses for
@@ -59,7 +64,7 @@ async def get_analysis(
 )
 async def analyze_batch(
     payload: BatchAnalyzeRequest,
-    service: AnalyzerService = Depends(),
+    service: ServiceDep,
 ):
     entities = await service.analyze_batch(payload.transcripts)
     return BatchAnalyzeResponse(

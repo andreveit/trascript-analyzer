@@ -1,4 +1,4 @@
-from __future__ import annotations
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -6,26 +6,26 @@ from app.adapters.openai import OpenAIAdapter
 from app.adapters.repositories.memory import InMemoryTranscriptRepository
 from app.api import routes
 from app.api.error import register_error_handlers
-from app.application.services.analyzer_service import AnalyzerService
 from app.configurations import EnvConfigs
 
 
-app = FastAPI(title="Transcript Analyzer API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = EnvConfigs()
+    llm = OpenAIAdapter(api_key=settings.OPENAI_API_KEY, model=settings.OPENAI_MODEL)
+    repository = InMemoryTranscriptRepository()
 
-env = EnvConfigs()
-llm = OpenAIAdapter(api_key=env.OPENAI_API_KEY, model=env.OPENAI_MODEL)
-repo = InMemoryTranscriptRepository()
-service = AnalyzerService(
-    llm=llm,
-    repository=repo,
-    max_concurrency=env.MAX_BATCH_CONCURRENCY,
-    llm_timeout=env.LLM_TIMEOUT_SECONDS,
-)
+    app.state.settings = settings
+    app.state.llm = llm
+    app.state.repository = repository
 
-def _service_dep() -> AnalyzerService:
-    return service
+    try:
+        yield
+    finally:
+        pass
 
-app.dependency_overrides[AnalyzerService] = _service_dep
+
+app = FastAPI(title="Transcript Analyzer API", version="1.0.0", lifespan=lifespan)
 
 app.include_router(routes.router)
 
